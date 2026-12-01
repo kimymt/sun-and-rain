@@ -28,7 +28,8 @@ test('malformed request URLs return 400 without stopping the allowlisted local s
     assert.match(await request(port, target), /^HTTP\/1\.1 400 /, target);
     const healthy = await request(port, '/');
     assert.match(healthy, /^HTTP\/1\.1 200 /);
-    assert(healthy.includes('<html lang="ja">'));
+    assert(healthy.includes('lang="ja"'));
+    assert(healthy.includes('data-weather-mood="calm"'));
   }
   for (const target of ['/.env', '/scripts/serve.mjs', '/../README.md', '/%2e%2e/README.md']) {
     assert.match(await request(port, target), /^HTTP\/1\.1 404 /, target);

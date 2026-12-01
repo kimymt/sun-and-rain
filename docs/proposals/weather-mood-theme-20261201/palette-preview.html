@@ -1,0 +1,239 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="color-scheme" content="light dark">
+  <title>気象連動カラー案 · 色見本</title>
+  <style>
+    :root {
+      --bg: #f4f5f3;
+      --fg: #1a1f1c;
+      --muted: #5c6560;
+      --line: #d5dad5;
+      --card: #fff;
+      font-family: "Hiragino Sans", "Noto Sans JP", sans-serif;
+      font-size: 15px;
+      line-height: 1.55;
+    }
+    @media (prefers-color-scheme: dark) {
+      :root { --bg: #111418; --fg: #e8e6df; --muted: #9aa39c; --line: #2a3138; --card: #181d22; }
+    }
+    * { box-sizing: border-box; }
+    body { margin: 0; background: var(--bg); color: var(--fg); }
+    main { max-width: 1080px; margin: 0 auto; padding: 28px 20px 64px; }
+    h1 { font-size: 1.55rem; font-weight: 600; letter-spacing: -0.03em; margin: 0 0 8px; }
+    .lede { color: var(--muted); margin: 0 0 28px; max-width: 46rem; }
+    h2 { font-size: 1rem; margin: 36px 0 12px; font-weight: 650; }
+    h3 { font-size: 0.92rem; margin: 0 0 10px; font-weight: 600; }
+    .note { font-size: 0.8rem; color: var(--muted); margin: 0 0 18px; }
+    .grid { display: grid; gap: 16px; grid-template-columns: repeat(auto-fill, minmax(280px, 1fr)); }
+    .mood {
+      border: 1px solid var(--line);
+      border-radius: 12px;
+      overflow: hidden;
+      background: var(--card);
+    }
+    .mood-head {
+      padding: 14px 14px 12px;
+      border-bottom: 1px solid color-mix(in srgb, var(--m-line) 80%, transparent);
+      background: var(--m-paper);
+      color: var(--m-ink);
+    }
+    .mood-id { font-size: 0.68rem; letter-spacing: 0.08em; color: var(--m-muted); margin: 0 0 4px; font-weight: 600; }
+    .mood-title { margin: 0; font-size: 1.05rem; font-weight: 600; }
+    .mood-cond { margin: 6px 0 0; font-size: 0.75rem; color: var(--m-muted); }
+    .swatches { display: grid; grid-template-columns: repeat(4, 1fr); gap: 1px; background: var(--line); }
+    .swatch { min-height: 64px; padding: 8px; display: flex; flex-direction: column; justify-content: flex-end; }
+    .swatch span { font-size: 0.62rem; line-height: 1.3; }
+    .swatch strong { font-size: 0.68rem; font-weight: 650; display: block; }
+    .preview {
+      padding: 14px;
+      background: var(--m-paper);
+      color: var(--m-ink);
+      border-top: 1px solid color-mix(in srgb, var(--m-line) 70%, transparent);
+    }
+    .preview-card {
+      background: var(--m-card);
+      border: 1px solid var(--m-line);
+      border-radius: 10px;
+      padding: 12px 14px;
+    }
+    .preview-card p { margin: 0 0 8px; font-size: 0.8rem; }
+    .metrics { display: flex; gap: 14px; flex-wrap: wrap; font-variant-numeric: tabular-nums; }
+    .metrics b { display: block; font-size: 1.15rem; font-weight: 550; letter-spacing: -0.03em; }
+    .metrics small { color: var(--m-muted); font-size: 0.65rem; font-weight: 500; }
+    .c-rain { color: var(--m-rain); }
+    .c-sun { color: var(--m-sun); }
+    .c-uv { color: var(--m-uv); }
+    .c-temp { color: var(--m-temp); }
+    table { width: 100%; border-collapse: collapse; font-size: 0.78rem; }
+    th, td { text-align: left; padding: 8px 10px; border-bottom: 1px solid var(--line); vertical-align: top; }
+    th { color: var(--muted); font-weight: 600; }
+    code { font-size: 0.85em; }
+    .chip {
+      display: inline-block; width: 14px; height: 14px; border-radius: 3px;
+      border: 1px solid #0002; vertical-align: -2px; margin-right: 6px;
+    }
+  </style>
+</head>
+<body>
+<main>
+  <h1>気象連動カラー案 · 色見本</h1>
+  <p class="lede">OS のライト／ダークを土台に、取得時点の現在枠から決める離散ムード用パレット。実装前の<strong>仕様・開発者向け</strong>色見本です。ムード名はアプリのユーザー向け UI には出しません（完全サイレント）。<code>night</code> は仕様上「いまの1時間枠が日没後〜日の出前」（API の <code>is_day === 0</code>）を指す内部 ID であり、画面文言には使いません。</p>
+
+  <h2>ライト（OS light）</h2>
+  <p class="note">地色は既存の朝パレット（calm）から、湿度・日差し・UV・気温の方向へだけずらしています。</p>
+  <div class="grid" id="light-grid"></div>
+
+  <h2>ダーク（OS dark）</h2>
+  <p class="note">既存の夜パレット（calm）を基準に、同じムード語彙で暗色側を揃えています。</p>
+  <div class="grid" id="dark-grid"></div>
+
+  <h2>判定の優先順</h2>
+  <table>
+    <thead><tr><th>順</th><th>Mood</th><th>条件</th></tr></thead>
+    <tbody>
+      <tr><td>1</td><td><code>storm</code></td><td>降水量 ≥ 2 mm、または（≥ 1 mm かつ 降水確率 ≥ 70%）</td></tr>
+      <tr><td>2</td><td><code>rain</code></td><td>降水量 ≥ 0.2 mm、または 降水確率 ≥ 60%</td></tr>
+      <tr><td>3</td><td><code>high-uv</code></td><td>UV指数 ≥ 8（既存案内の「外出を控える」帯）</td></tr>
+      <tr><td>4</td><td><code>harsh-sun</code></td><td>昼 かつ 日照 ≥ 50 分</td></tr>
+      <tr><td>5</td><td><code>overcast</code></td><td>昼 かつ 日照 &lt; 15 分</td></tr>
+      <tr><td>6</td><td><code>sunny</code></td><td>昼 かつ 日照 ≥ 30 分</td></tr>
+      <tr><td>7</td><td><code>hot</code></td><td>気温 ≥ 30℃</td></tr>
+      <tr><td>8</td><td><code>cold</code></td><td>気温 ≤ 5℃</td></tr>
+      <tr><td>9</td><td><code>night</code></td><td>現在枠が夜間（<code>day === 0</code>）。内部 ID のみ。ユーザー向け非表示</td></tr>
+      <tr><td>10</td><td><code>calm</code></td><td>上記以外／欠損時フォールバック</td></tr>
+    </tbody>
+  </table>
+</main>
+<script>
+const moods = [
+  {
+    id: 'calm', title: '平常（現行）', cond: 'フォールバック／穏やか',
+    sample: { prob:'20%', sun:'22分', uv:'2.1', temp:'18℃' },
+    light: { paper:'#e7eef2', card:'#ffffff', ink:'#1a2832', muted:'#52606a', line:'#d3dee6', rain:'#1f6f97', sun:'#c47c10', uv:'#c4623a', temp:'#245e72', night:'#d5e3ec', focus:'#0e7490' },
+    dark:  { paper:'#10141a', card:'#181d26', ink:'#e6e4dc', muted:'#9aa3ae', line:'#2c3440', rain:'#8eb4cc', sun:'#e0b15a', uv:'#d9896e', temp:'#c9d3dc', night:'#0c1016', focus:'#9ec4d4' }
+  },
+  {
+    id: 'rain', title: '雨気配', cond: 'amount ≥ 0.2 または prob ≥ 60',
+    sample: { prob:'62%', sun:'8分', uv:'1.4', temp:'17℃' },
+    light: { paper:'#dce8ef', card:'#f4f9fc', ink:'#152430', muted:'#4d5f6c', line:'#c5d5e0', rain:'#1a648a', sun:'#a87a28', uv:'#b45a38', temp:'#1e5a70', night:'#c8d9e6', focus:'#0c6f8a' },
+    dark:  { paper:'#0c1218', card:'#141c26', ink:'#e2e8ee', muted:'#93a3b0', line:'#243040', rain:'#7eafc8', sun:'#d0a858', uv:'#d9896e', temp:'#b7c9d6', night:'#080c12', focus:'#8eb8cc' }
+  },
+  {
+    id: 'storm', title: '強い雨', cond: 'amount ≥ 2、または amount ≥ 1 かつ prob ≥ 70',
+    sample: { prob:'85%', sun:'0分', uv:'0.6', temp:'16℃' },
+    light: { paper:'#d0dbe6', card:'#eef3f7', ink:'#121c26', muted:'#455564', line:'#b7c7d4', rain:'#155a7a', sun:'#8f7340', uv:'#a85438', temp:'#1a5068', night:'#b9cad8', focus:'#0a6280' },
+    dark:  { paper:'#090e14', card:'#121820', ink:'#dde4ec', muted:'#8b9aaa', line:'#1e2834', rain:'#6fa3bd', sun:'#c9a050', uv:'#d08068', temp:'#a8bfd0', night:'#06090e', focus:'#7eacc4' }
+  },
+  {
+    id: 'high-uv', title: 'UVが高すぎる', cond: 'uv ≥ 8（既存案内に合わせる）',
+    sample: { prob:'10%', sun:'48分', uv:'9.2', temp:'29℃' },
+    light: { paper:'#f3e8df', card:'#fff6ee', ink:'#2a2018', muted:'#6a5648', line:'#e2d0c0', rain:'#3a6a80', sun:'#c47c10', uv:'#c44a22', temp:'#8a4a28', night:'#ebe0d4', focus:'#c45628' },
+    dark:  { paper:'#17120e', card:'#241c16', ink:'#eee4d8', muted:'#a89888', line:'#3a3026', rain:'#8aa8b8', sun:'#e8b45c', uv:'#f08a62', temp:'#e0b090', night:'#100c0a', focus:'#e09068' }
+  },
+  {
+    id: 'harsh-sun', title: '日照が強すぎる', cond: '昼 かつ sun ≥ 50',
+    sample: { prob:'5%', sun:'56分', uv:'6.4', temp:'27℃' },
+    light: { paper:'#f5f0dc', card:'#fffcf0', ink:'#242018', muted:'#6a6348', line:'#e2dcc0', rain:'#2f6f88', sun:'#c88808', uv:'#c4623a', temp:'#3a6270', night:'#eee8d0', focus:'#b88810' },
+    dark:  { paper:'#16140e', card:'#221e16', ink:'#ece6d6', muted:'#a39a80', line:'#363024', rain:'#8eb0c0', sun:'#f0bc4a', uv:'#e09070', temp:'#d0c8b0', night:'#100e0a', focus:'#e0b858' }
+  },
+  {
+    id: 'overcast', title: '曇り', cond: '昼 かつ sun < 15',
+    sample: { prob:'30%', sun:'8分', uv:'1.8', temp:'19℃' },
+    light: { paper:'#e6e9e7', card:'#f6f7f5', ink:'#1c2622', muted:'#58645e', line:'#d0d6d1', rain:'#3a6f82', sun:'#9a8040', uv:'#a86848', temp:'#2f5c68', night:'#d8ddd9', focus:'#2f6f78' },
+    dark:  { paper:'#121416', card:'#1a1e22', ink:'#e2e2dc', muted:'#9aa39c', line:'#2a3136', rain:'#8aa9b8', sun:'#d0b06a', uv:'#d09078', temp:'#c2cdc8', night:'#0c0e10', focus:'#9ab4b8' }
+  },
+  {
+    id: 'sunny', title: '晴れ・日差し', cond: '昼 かつ sun ≥ 30（50未満）',
+    sample: { prob:'10%', sun:'38分', uv:'4.2', temp:'22℃' },
+    light: { paper:'#f0eee6', card:'#fffdf8', ink:'#1f2a24', muted:'#5e675c', line:'#ddd8cc', rain:'#2a6f8a', sun:'#b8780c', uv:'#c4623a', temp:'#2a6270', night:'#ebe6d8', focus:'#0f7a84' },
+    dark:  { paper:'#141210', card:'#1e1b16', ink:'#ece6da', muted:'#a39a88', line:'#322e26', rain:'#8eb0c0', sun:'#e0b15a', uv:'#e09070', temp:'#d0c8b8', night:'#0e0c0a', focus:'#b8c4a8' }
+  },
+  {
+    id: 'hot', title: '猛暑', cond: 'temp ≥ 30（雨・強日射系より下位）',
+    sample: { prob:'15%', sun:'24分', uv:'5.0', temp:'32℃' },
+    light: { paper:'#f2ebe4', card:'#fff9f3', ink:'#2a221c', muted:'#6a5c52', line:'#e0d4c8', rain:'#3a6a80', sun:'#c47c10', uv:'#c4522e', temp:'#8a4a28', night:'#ebe0d4', focus:'#b85a28' },
+    dark:  { paper:'#16110e', card:'#221c17', ink:'#eee4d8', muted:'#a89888', line:'#3a3028', rain:'#8aa8b8', sun:'#e8b45c', uv:'#e88868', temp:'#e0b090', night:'#100c0a', focus:'#e0a078' }
+  },
+  {
+    id: 'cold', title: '冷え込み', cond: 'temp ≤ 5（雨・強日射系より下位）',
+    sample: { prob:'20%', sun:'18分', uv:'1.2', temp:'3℃' },
+    light: { paper:'#e4eef6', card:'#f5f9fc', ink:'#163040', muted:'#4a6270', line:'#c8d8e6', rain:'#1c6a8c', sun:'#9a7a30', uv:'#a86048', temp:'#1e5a72', night:'#d0e0ec', focus:'#0e6e8c' },
+    dark:  { paper:'#0d1218', card:'#151c24', ink:'#dce6ee', muted:'#8ea3b4', line:'#243040', rain:'#7eafc8', sun:'#d0b06a', uv:'#d09078', temp:'#a8c4d4', night:'#080c12', focus:'#8eb8d0' }
+  },
+  {
+    id: 'night', title: 'night（内部ID）', cond: 'day === 0（仕様のみ。ユーザー向け文言には出さない）',
+    sample: { prob:'15%', sun:'0分', uv:'0.0', temp:'12℃' },
+    light: { paper:'#e4e8ee', card:'#f7f8fa', ink:'#1a2430', muted:'#55606c', line:'#d0d6de', rain:'#2a6280', sun:'#9a8040', uv:'#a86850', temp:'#2a5868', night:'#d2d8e0', focus:'#3a7088' },
+    dark:  { paper:'#0a0e14', card:'#141820', ink:'#e4e6ea', muted:'#939aa6', line:'#222a34', rain:'#7ea8c0', sun:'#d0ae68', uv:'#d09078', temp:'#b8c4d0', night:'#060910', focus:'#8eacc0' }
+  }
+];
+
+const keys = [
+  ['paper', '地'], ['card', '面'], ['ink', '文字'], ['rain', '雨'],
+  ['sun', '日照'], ['uv', 'UV'], ['temp', '気温'], ['night', '夜帯']
+];
+
+function contrastInk(bg) {
+  // Enough for label legibility on swatches; not a WCAG engine.
+  const n = bg.replace('#', '');
+  const r = parseInt(n.slice(0, 2), 16), g = parseInt(n.slice(2, 4), 16), b = parseInt(n.slice(4, 6), 16);
+  const y = (r * 299 + g * 587 + b * 114) / 1000;
+  return y > 150 ? '#1a2430' : '#f2f0ea';
+}
+
+function card(mood, scheme) {
+  const t = mood[scheme];
+  const el = document.createElement('article');
+  el.className = 'mood';
+  el.style.setProperty('--m-paper', t.paper);
+  el.style.setProperty('--m-card', t.card);
+  el.style.setProperty('--m-ink', t.ink);
+  el.style.setProperty('--m-muted', t.muted);
+  el.style.setProperty('--m-line', t.line);
+  el.style.setProperty('--m-rain', t.rain);
+  el.style.setProperty('--m-sun', t.sun);
+  el.style.setProperty('--m-uv', t.uv);
+  el.style.setProperty('--m-temp', t.temp);
+  const s = mood.sample;
+  el.innerHTML = `
+    <div class="mood-head">
+      <p class="mood-id">${mood.id.toUpperCase()} · ${scheme}</p>
+      <h3 class="mood-title">${mood.title}</h3>
+      <p class="mood-cond">${mood.cond}</p>
+    </div>
+    <div class="swatches"></div>
+    <div class="preview">
+      <div class="preview-card">
+        <p>12時間の雨と日差し</p>
+        <div class="metrics">
+          <div><small>降水確率</small><b class="c-rain">${s.prob}</b></div>
+          <div><small>日照</small><b class="c-sun">${s.sun}</b></div>
+          <div><small>UV</small><b class="c-uv">${s.uv}</b></div>
+          <div><small>気温</small><b class="c-temp">${s.temp}</b></div>
+        </div>
+      </div>
+    </div>`;
+  const sw = el.querySelector('.swatches');
+  for (const [key, label] of keys) {
+    const d = document.createElement('div');
+    d.className = 'swatch';
+    d.style.background = t[key];
+    d.style.color = contrastInk(t[key]);
+    d.innerHTML = `<span><strong>${label}</strong>${t[key]}</span>`;
+    sw.appendChild(d);
+  }
+  return el;
+}
+
+const light = document.getElementById('light-grid');
+const dark = document.getElementById('dark-grid');
+for (const mood of moods) {
+  light.appendChild(card(mood, 'light'));
+  dark.appendChild(card(mood, 'dark'));
+}
+</script>
+</body>
+</html>

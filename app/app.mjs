@@ -4,7 +4,14 @@ import { METRICS, compare, snapshot } from './comparison.mjs';
 import { openStore, restoreRecord } from './storage.mjs';
 import { SETTINGS_ID, validLocation, chooseLocation, searchLocations, nearbyCandidates } from './location.mjs';
 import { FETCH_LOG_ID, appendFetchLog, entriesFromRecord, fetchLogRecord } from './fetch-log.mjs';
+import { resolveMood, applyWeatherMood } from './mood.mjs';
 let location = LOCATION, locationGeneration = 0;
+
+// Mood follows fetch/restore of the current hour only — not slider selection.
+function syncWeatherMood(now = Date.now() / 1000) {
+  const current = windowData(sources, now, location);
+  applyWeatherMood(resolveMood(current.rows[0]));
+}
 
 const $ = id => document.getElementById(id);
 const colors = { prob: 'var(--rain)', amount: 'var(--rain)', sun: 'var(--sun)', uv: 'var(--uv)', temp: 'var(--temp)' };
@@ -214,6 +221,7 @@ async function refresh() {
     comparisonBase = lastDisplayed;
     sources = next;
     canRecord = Object.values(next).some(state => state.data && !state.error);
+    syncWeatherMood();
   }
   finally { if (generation === locationGeneration) { busy = false; render(); } }
 }
@@ -299,7 +307,10 @@ $('confirm-location').addEventListener('click', async () => {
   } else notice = '地点を保存できません。この画面内でのみ変更します。';
   const same = next.id === location.id && next.revision === location.revision;
   location = next;
-  if (!same) { sources = {}; lastDisplayed = null; comparisonBase = null; selected = 0; }
+  if (!same) {
+    sources = {}; lastDisplayed = null; comparisonBase = null; selected = 0;
+    applyWeatherMood('calm');
+  }
   lastAttempt = 0;
   $('location-notice').textContent = notice;
   $('storage-status').textContent = notice || '地点を保存しました。予報を取得します。';
@@ -349,6 +360,7 @@ try {
     lastDisplayed = restored.record.last;
     comparisonBase = restored.record.previous;
     sources = lastDisplayed.sources;
+    syncWeatherMood(lastDisplayed.windowStart ?? Date.now() / 1000);
   }
   $('storage-status').textContent = restored.notice ?? (lastDisplayed ? '端末の保存予報を読み込みました。' : '予報を表示した後に端末へ保存します。');
   if (restored.notice) $('fetch-details').open = true;
